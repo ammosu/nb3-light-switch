@@ -25,6 +25,10 @@
   #ripple { position: fixed; left: -30px; top: -30px; width: 60px; height: 60px; border-radius: 50%; pointer-events: none; z-index: 9;
             border: 3px solid rgba(255, 225, 170, .95); box-shadow: 0 0 14px rgba(255, 200, 120, .6); display: none; }
   .rec #cursor { display: block; }
+  #hover { position: fixed; left: 0; top: 0; border-radius: 50%; pointer-events: none; z-index: 8; display: none;
+           border: 2px solid rgba(255, 236, 200, .85); box-shadow: 0 0 18px rgba(255, 200, 120, .45), inset 0 0 12px rgba(255, 200, 120, .25); }
+  #tip { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 8; display: none; white-space: nowrap;
+         padding: 4px 10px; border-radius: 6px; background: rgba(12, 12, 14, .7); color: #f4ead8; font-size: 18px; }
   #hud hr { border: 0; border-top: 1px solid rgba(255, 255, 255, .12); margin: 4px 0; width: 100%; }
   #fx { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   #fx button { grid-template-columns: 1fr; text-align: center; }
@@ -47,6 +51,8 @@
 <div id="stamp"></div>
 <div id="cursor"><svg viewBox="0 0 24 24" width="42" height="42"><path d="M2 1 L2 19 L7 14.5 L10.5 22 L13.5 20.6 L10 13.2 L16.5 13.2 Z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
 <div id="ripple"></div>
+<div id="hover"></div>
+<div id="tip"></div>
 <div id="rec">● REC</div>
 <script type="module" src="/src/main.js"></script>
 </body>

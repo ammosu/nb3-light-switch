@@ -4,19 +4,20 @@
 
 ![](out/preview.gif)
 
-完整影片：[out/light_switch_web.mp4](out/light_switch_web.mp4)（1920×1080、42.5 秒）。影片裡的游標由腳本控制，燈光變化跟點擊用的是同一份操作清單（`web/src/timeline.js`）。
+完整影片：[out/light_switch_web.mp4](out/light_switch_web.mp4)（1920×1080、42.5 秒）。影片裡的游標由腳本控制：直接點畫面上的燈開關、按住燈往上拖調亮度、拖著光球走；燈光變化跟點擊用的是同一份操作清單（`web/src/timeline.js`）。
 
 這個做法參考 X 上 [@KanaWorks_AI](https://x.com/KanaWorks_AI/status/2130907191117062567) 的雨夜巷弄重打光展示。場景圖不同，程式自己寫；合成用的參數（35 mm 焦距、粗糙度 0.09、18 步陰影、8 層雨、640×360 監視器、調暗偏紅、開燈閃爍）照原文的技術筆記實作。拆層方法跟原文有幾處不同（見下方「拆層」）。
 
-| 全亮 | 拖著光球走 | 拉高紅燈籠亮度 | 監視器模式 |
+| 點燈籠關燈 | 拖著光球走 | 往上拖調亮度 | 監視器模式 |
 |---|---|---|---|
-| ![](out/still_0.5.jpg) | ![](out/still_13.jpg) | ![](out/still_25.5.jpg) | ![](out/still_33.jpg) |
+| ![](out/still_2.1.jpg) | ![](out/still_13.jpg) | ![](out/still_25.5.jpg) | ![](out/still_33.jpg) |
 
 ## 流程
 
 | 步驟 | 工具 | 產出 |
 |---|---|---|
-| 1. 基準圖 P | NB3「原樣重畫」 | `gen/P.jpg`：把 1672×941 原圖（`src/original.png`）重畫成 2720×1530 |
+| 0. 原圖 | Codex CLI 生圖 | `src/original.png`（1672×941）：雨後老街 |
+| 1. 基準圖 P | NB3「原樣重畫」 | `gen/P.jpg`：把原圖重畫成 2720×1530 |
 | 2. 對照圖 | NB3「什麼都不改」 | `gen/null.jpg`：量 NB3 每次編輯本身帶來的雜訊 |
 | 3. 關燈圖 | NB3，每盞燈開一個新對話，都從 P 出發 | `gen/off_*.jpg`：紅燈籠、黃燈籠、茶室吊燈、窗燈、中段紅燈、巷尾燈火，共 6 張 |
 | 4. 深度、法線 | NB3 | `gen/depth.jpg`（rainbow 公尺色階）、`gen/normal.jpg` |
@@ -59,7 +60,7 @@ uv venv .venv && uv pip install --python .venv opencv-python-headless numpy scik
 .venv/bin/python scripts/diff_light.py gen/off_red.jpg --name red        # 其餘燈同理，roi 見 scripts/lights.json
 .venv/bin/python scripts/prepare_assets.py
 
-cd web && npm install && npx vite          # 互動：點左下角開關燈，拖曳畫面移動光球
+cd web && npm install && npx vite          # 互動：點畫面上的燈開關、按住燈往上拖調亮度，其他地方拖曳移動光球
 npx vite build && cd ..
 xvfb-run -a -s "-screen 0 1920x1200x24" uv run --with playwright python -I scripts/render.py video out/light_switch.mp4
 ```
@@ -74,4 +75,4 @@ xvfb-run -a -s "-screen 0 1920x1200x24" uv run --with playwright python -I scrip
 
 ## 授權
 
-程式碼採 MIT License。`src/original.png` 是作者提供的場景圖，`gen/` 是 NB3 依它產生的圖。
+程式碼採 MIT License。`src/original.png` 是用 Codex CLI 生成的原創場景圖，`gen/` 是 NB3 依它產生的圖。

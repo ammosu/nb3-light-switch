@@ -131,13 +131,48 @@ const t0 = performance.now();
 const now = () => (performance.now() - t0) / 1000;
 function addEvent(e, dt = 0) { e.t = now() + dt; events.push(e); events.sort((a, b) => a.t - b.t); }
 
-// 互動模式：拖曳畫面移動光球
+// ---------- 場景裡的燈：位置、提示圈
+const lightPx = i => [LIGHTS[i].uv[0] * innerWidth, (1 - LIGHTS[i].uv[1]) * innerHeight];
+const lightR = i => Math.max(26, Math.min(78, 190 / Math.max(LIGHTS[i].depth, 2.4)));
+const lightAt = (x, y) => {
+  let best = -1, bd = 1e9;
+  LIGHTS.forEach((_, i) => { const [lx, ly] = lightPx(i); const d = Math.hypot(x - lx, y - ly); if (d < lightR(i) * 1.15 && d < bd) { bd = d; best = i; } });
+  return best;
+};
+const orbScreen = t => { const p = track('orbPath', t, defaults.orbPath); return [p[0] * innerWidth, (1 - p[1]) * innerHeight]; };
+const hoverEl = document.getElementById('hover'), tipEl = document.getElementById('tip');
+function drawHover(i, label) {
+  if (i < 0) { hoverEl.style.display = tipEl.style.display = 'none'; return; }
+  const [x, y] = lightPx(i), r = lightR(i);
+  hoverEl.style.display = 'block';
+  hoverEl.style.width = hoverEl.style.height = `${r * 2}px`;
+  hoverEl.style.transform = `translate(${x - r}px, ${y - r}px)`;
+  tipEl.style.display = 'block';
+  tipEl.textContent = label ?? LIGHTS[i].label;
+  tipEl.style.transform = `translate(${x + r + 10}px, ${y - 14}px)`;
+}
+
+// ---------- 互動模式：點燈開關、按住燈往上拖調亮度；其他地方拖曳光球
 if (!REC) {
-  let drag = false;
-  canvas.onpointerdown = e => { drag = true; move(e); };
-  onpointerup = () => drag = false;
-  canvas.onpointermove = e => drag && move(e);
-  function move(e) {
+  let st = null;
+  canvas.onpointerdown = e => {
+    canvas.setPointerCapture(e.pointerId);
+    const i = lightAt(e.clientX, e.clientY);
+    st = i >= 0 ? { i, y: e.clientY, k0: lightValue(i, now()), slid: false } : { orb: true };
+    if (st.orb) moveOrb(e);
+  };
+  canvas.onpointermove = e => {
+    if (!st) { const i = lightAt(e.clientX, e.clientY); drawHover(i); canvas.style.cursor = i >= 0 ? 'pointer' : 'grab'; return; }
+    if (st.orb) return moveOrb(e);
+    const dy = st.y - e.clientY;
+    if (Math.abs(dy) > 6) st.slid = true;
+    if (st.slid) { const k = Math.max(0, Math.min(2.5, st.k0 + dy / 100)); addEvent({ light: LIGHTS[st.i].name, to: k, dur: 0.05 }); drawHover(st.i, `亮度 ×${k.toFixed(1)}`); }
+  };
+  canvas.onpointerup = () => {
+    if (st && !st.orb && !st.slid) { const on = lightValue(st.i, now()) > 0.5; addEvent({ light: LIGHTS[st.i].name, to: on ? 0 : 1 }); }
+    st = null;
+  };
+  function moveOrb(e) {
     const u = e.clientX / innerWidth, v = 1 - e.clientY / innerHeight;
     const z = Math.max(1.6, Math.min(12, 2.2 + (v - 0.15) * 14));
     addEvent({ track: 'orbPath', v: [u, v, z] }); addEvent({ track: 'orb', v: 1 });
@@ -149,15 +184,25 @@ const hud = document.getElementById('hud'), stamp = document.getElementById('sta
 // ---------- 錄影用的滑鼠游標：由 ACTIONS 推出位置、按下狀態與點擊波紋
 const cursorEl = document.getElementById('cursor'), rippleEl = document.getElementById('ripple');
 const center = el => { const r = el.getBoundingClientRect(); return [r.left + r.width * 0.42, r.top + r.height * 0.55]; };
-const targetEl = tg => tg.startsWith('light:') ? rows[LIGHTS.findIndex(l => l.name === tg.slice(6))] : toggles[tg.slice(3)];
-const orbScreen = t => { const p = track('orbPath', t, defaults.orbPath); return [p[0] * innerWidth + 6, (1 - p[1]) * innerHeight + 8]; };
-const barPos = (light, k) => { const r = rows[LIGHTS.findIndex(l => l.name === light)].getBoundingClientRect(); return [r.left + r.width * Math.min(k, 2) / 2, r.top + r.height * 0.6]; };
+const li = name => LIGHTS.findIndex(l => l.name === name);
 let holds = null;
 function buildHolds() {
   holds = ACTIONS.map(a => {
-    if (a.type === 'click') { const c = center(targetEl(a.target)); return { t0: a.t - 0.1, t1: a.t + 0.3, pos: () => c, press: [a.t, a.t + 0.13], click: a.t, el: targetEl(a.target) }; }
-    if (a.type === 'drag') return { t0: a.t - 0.1, t1: a.t1 + 0.25, pos: t => orbScreen(Math.min(Math.max(t, a.t), a.t1)), press: [a.t, a.t1] };
-    return { t0: a.t - 0.1, t1: a.t1 + 0.25, pos: t => barPos(a.light, a.a + (a.b - a.a) * ease((t - a.t) / (a.t1 - a.t))), press: [a.t, a.t1], el: rows[LIGHTS.findIndex(l => l.name === a.light)] };
+    if (a.type === 'click' && a.target.startsWith('light:')) {
+      const i = li(a.target.slice(6)), c = lightPx(i);
+      return { t0: a.t - 0.25, t1: a.t + 0.3, pos: () => c, press: [a.t, a.t + 0.13], click: a.t, light: i, el: rows[i] };
+    }
+    if (a.type === 'click' && a.target === 'fx:orb') {
+      // 叫出光球：點下它要出現的地方；收掉：點光球本身
+      const c = orbScreen(a.t + (a.v ? 1.2 : 0));
+      return { t0: a.t - 0.1, t1: a.t + 0.3, pos: () => c, press: [a.t, a.t + 0.13], click: a.t, el: toggles.orb };
+    }
+    if (a.type === 'click') { const el = toggles[a.target.slice(3)], c = center(el); return { t0: a.t - 0.1, t1: a.t + 0.3, pos: () => c, press: [a.t, a.t + 0.13], click: a.t, el }; }
+    if (a.type === 'drag') return { t0: a.t - 0.1, t1: a.t1 + 0.25, pos: t => orbScreen(Math.min(Math.max(t, a.t), a.t1)), press: [a.t, a.t1], grab: true };
+    // 調亮度：按住燈往上拖，每 100 px = 1 倍
+    const i = li(a.light), c = lightPx(i);
+    const kAt = t => a.a + (a.b - a.a) * ease((t - a.t) / (a.t1 - a.t));
+    return { t0: a.t - 0.25, t1: a.t1 + 0.3, pos: t => [c[0], c[1] - (kAt(t) - a.a) * 100], press: [a.t, a.t1], light: i, slide: kAt, el: rows[i] };
   });
 }
 function cursorAt(t) {
@@ -182,6 +227,9 @@ function drawCursor(t) {
   const c = cursorAt(t);
   cursorEl.style.transform = `translate(${c.p[0]}px, ${c.p[1]}px) scale(${c.down ? 0.86 : 1})`;
   cursorEl.classList.toggle('down', c.down);
+  // 游標移到燈上就出現提示圈；拖亮度時顯示倍率
+  const hi = c.h ? (c.h.light ?? -1) : lightAt(c.p[0], c.p[1]);
+  drawHover(hi, c.h?.slide && t >= c.h.press[0] ? `亮度 ×${Math.max(0, c.h.slide(Math.min(t, c.h.press[1]))).toFixed(1)}` : undefined);
   const last = holds.filter(h => h.click !== undefined && h.click <= t).at(-1);
   const age = last ? t - last.click : 9;
   if (age < 0.55) {
