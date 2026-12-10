@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import sceneFrag from './scene.frag.glsl?raw';
 import postFrag from './post.frag.glsl?raw';
-import { TIMELINE, DURATION } from './timeline.js';
+import { TIMELINE, DURATION, ACTIONS } from './timeline.js';
 
 const REC = new URLSearchParams(location.search).has('rec');
+if (REC) document.body.classList.add('rec');
 const meta = await (await fetch('assets/lights.json')).json();
 const LIGHTS = meta.lights;
 const ASPECT = meta.width / meta.height;
@@ -105,7 +106,14 @@ const panel = document.getElementById('lights');
 const rows = LIGHTS.map((l, i) => {
   const b = document.createElement('button');
   b.innerHTML = `<i style="background:rgb(${l.color.map(c => Math.round(c * 255)).join(',')})"></i><span>${l.label}</span><b></b>`;
-  b.onclick = () => { const on = lightValue(i, now()) > 0.5; addEvent({ light: l.name, to: on ? 0 : 1 }); };
+  let down = null;
+  b.onpointerdown = e => { down = { x: e.clientX, slid: false }; b.setPointerCapture(e.pointerId); };
+  b.onpointermove = e => {
+    if (!down) return;
+    if (Math.abs(e.clientX - down.x) > 4) down.slid = true;
+    if (down.slid) { const r = b.getBoundingClientRect(); addEvent({ light: l.name, to: Math.max(0, Math.min(2, (e.clientX - r.left) / r.width * 2)), dur: 0.05 }); }
+  };
+  b.onpointerup = () => { if (down && !down.slid) { const on = lightValue(i, now()) > 0.5; addEvent({ light: l.name, to: on ? 0 : 1 }); } down = null; };
   panel.appendChild(b);
   return b;
 });
@@ -137,6 +145,53 @@ if (!REC) {
 }
 
 const hud = document.getElementById('hud'), stamp = document.getElementById('stamp');
+
+// ---------- 錄影用的滑鼠游標：由 ACTIONS 推出位置、按下狀態與點擊波紋
+const cursorEl = document.getElementById('cursor'), rippleEl = document.getElementById('ripple');
+const center = el => { const r = el.getBoundingClientRect(); return [r.left + r.width * 0.42, r.top + r.height * 0.55]; };
+const targetEl = tg => tg.startsWith('light:') ? rows[LIGHTS.findIndex(l => l.name === tg.slice(6))] : toggles[tg.slice(3)];
+const orbScreen = t => { const p = track('orbPath', t, defaults.orbPath); return [p[0] * innerWidth + 6, (1 - p[1]) * innerHeight + 8]; };
+const barPos = (light, k) => { const r = rows[LIGHTS.findIndex(l => l.name === light)].getBoundingClientRect(); return [r.left + r.width * Math.min(k, 2) / 2, r.top + r.height * 0.6]; };
+let holds = null;
+function buildHolds() {
+  holds = ACTIONS.map(a => {
+    if (a.type === 'click') { const c = center(targetEl(a.target)); return { t0: a.t - 0.1, t1: a.t + 0.3, pos: () => c, press: [a.t, a.t + 0.13], click: a.t, el: targetEl(a.target) }; }
+    if (a.type === 'drag') return { t0: a.t - 0.1, t1: a.t1 + 0.25, pos: t => orbScreen(Math.min(Math.max(t, a.t), a.t1)), press: [a.t, a.t1] };
+    return { t0: a.t - 0.1, t1: a.t1 + 0.25, pos: t => barPos(a.light, a.a + (a.b - a.a) * ease((t - a.t) / (a.t1 - a.t))), press: [a.t, a.t1], el: rows[LIGHTS.findIndex(l => l.name === a.light)] };
+  });
+}
+function cursorAt(t) {
+  if (!holds) buildHolds();
+  const rest = [innerWidth * 0.62, innerHeight * 0.62];
+  let prev = null;
+  for (const h of holds) {
+    if (t >= h.t0 && t <= h.t1) return { p: h.pos(t), down: t >= h.press[0] && t <= h.press[1], h };
+    if (t < h.t0) {
+      const a = prev ? prev.pos(prev.t1) : rest, b = h.pos(h.t0);
+      const start = Math.max(prev ? prev.t1 : 0, h.t0 - 0.75);
+      if (t <= start) return { p: a, down: false };
+      const s = ease((t - start) / (h.t0 - start));
+      const dx = b[0] - a[0], dy = b[1] - a[1], arc = Math.sin(Math.PI * s) * 0.12;
+      return { p: [a[0] + dx * s - dy * arc, a[1] + dy * s + dx * arc], down: false };
+    }
+    prev = h;
+  }
+  return { p: prev ? prev.pos(prev.t1) : rest, down: false };
+}
+function drawCursor(t) {
+  const c = cursorAt(t);
+  cursorEl.style.transform = `translate(${c.p[0]}px, ${c.p[1]}px) scale(${c.down ? 0.86 : 1})`;
+  cursorEl.classList.toggle('down', c.down);
+  const last = holds.filter(h => h.click !== undefined && h.click <= t).at(-1);
+  const age = last ? t - last.click : 9;
+  if (age < 0.55) {
+    const [x, y] = last.pos();
+    rippleEl.style.display = 'block';
+    rippleEl.style.transform = `translate(${x}px, ${y}px) scale(${0.3 + age * 2.4})`;
+    rippleEl.style.opacity = String(1 - age / 0.55);
+  } else rippleEl.style.display = 'none';
+  for (const el of [...rows, ...Object.values(toggles)]) el.classList.toggle('press', !!(c.down && c.h?.el === el));
+}
 function render(t) {
   const k = LIGHTS.map((_, i) => lightValue(i, t));
   sceneU.k.value = k;
@@ -160,6 +215,7 @@ function render(t) {
   toggles.orb.classList.toggle('on', orb > 0.5);
   toggles.mode.classList.toggle('on', mode > 0.5);
   hud.classList.toggle('cctv', mode > 0.5);
+  if (REC) drawCursor(t);
   const s = Math.floor(t + 2 * 3600 + 14 * 60 + 7);
   stamp.textContent = `CAM 03  2026-12-11  ${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }

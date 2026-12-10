@@ -34,8 +34,12 @@ print('depth p5/p50/p95 m:', np.percentile(depth, [5, 50, 95]).round(2))
 def s2l(x): x = x / 255.0; return np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4)
 Pl = s2l(P8.astype(float))
 meta = dict(width=W, height=H, depth_log_range=[float(lo), float(hi)], lights=[])
+# 光層重疊處總和超過 1 時等比例縮回，全關才不會被扣成死黑
+As = {n: cv2.imread(f'layers/{n}_A.png', -1).astype(float) / 65535 for n in cfg['order']}
+S = sum(As.values()); norm = np.maximum(S, 1.0)
+print('sumA max before', S.max().round(3), 'px>1', float((S > 1).any(2).mean()))
 for n in cfg['order']:
-    A = cv2.imread(f'layers/{n}_A.png', -1).astype(float) / 65535
+    A = As[n] / norm
     cv2.imwrite(f'{OUT}/A_{n}.png', np.round(np.sqrt(np.clip(A, 0, 1)) * 255).astype(np.uint8))
     L = (Pl * A).mean(2)
     Lb = cv2.GaussianBlur(L, (0, 0), 8)
