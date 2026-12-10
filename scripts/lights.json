@@ -1,0 +1,36 @@
+{
+ "order": [
+  "red",
+  "yellow",
+  "lamp",
+  "window",
+  "midred",
+  "distant"
+ ],
+ "roi": {
+  "midred": "1650,0,1950,1530",
+  "lamp": "110,0,1400,1530"
+ },
+ "uv_override": {
+  "distant": [
+   0.733,
+   0.57
+  ]
+ },
+ "label": {
+  "red": "紅燈籠",
+  "yellow": "黃燈籠",
+  "lamp": "茶室吊燈",
+  "window": "窗燈",
+  "midred": "中段紅燈",
+  "distant": "巷尾燈火"
+ },
+ "kind": {
+  "red": "paper",
+  "yellow": "paper",
+  "lamp": "bulb",
+  "window": "bulb",
+  "midred": "paper",
+  "distant": "mixed"
+ }
+}

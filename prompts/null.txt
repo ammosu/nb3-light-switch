@@ -1,0 +1,1 @@
+Edit this attached photo: keep everything exactly as it is. Every lantern, lamp and lit window stays on with the same brightness; the camera, framing, composition, colors, exposure, reflections and rain stay pixel-for-pixel identical. Make no changes at all. Output only the edited image.

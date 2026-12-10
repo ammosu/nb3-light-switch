@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant-TW" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雨後老街：逐盞開關燈</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif; }
+  #c { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; }
+  #hud { position: fixed; left: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 6px; width: 200px;
+         padding: 12px; background: rgba(12, 12, 14, .55); backdrop-filter: blur(8px); border-radius: 12px; color: #eee; font-size: 14px; }
+  #hud button { all: unset; cursor: pointer; display: grid; grid-template-columns: 12px 1fr; align-items: center; gap: 8px;
+                padding: 5px 8px; border-radius: 7px; position: relative; overflow: hidden; color: #888; }
+  #hud button i { width: 10px; height: 10px; border-radius: 50%; opacity: .25; }
+  #hud button b { position: absolute; left: 0; bottom: 0; height: 2px; background: #ffcf8a; opacity: .7; }
+  #hud button.on { color: #f4f0e8; background: rgba(255, 255, 255, .06); }
+  #hud button.on i { opacity: 1; box-shadow: 0 0 8px currentColor; }
+  #hud hr { border: 0; border-top: 1px solid rgba(255, 255, 255, .12); margin: 4px 0; width: 100%; }
+  #fx { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  #fx button { grid-template-columns: 1fr; text-align: center; }
+  #stamp { position: fixed; top: 34px; left: 48px; color: #e8f4e8; font: 600 26px/1 monospace; letter-spacing: 1px;
+           text-shadow: 0 0 4px #000; display: none; }
+  #rec { position: fixed; top: 34px; right: 52px; color: #ff4d4d; font: 600 24px/1 monospace; display: none; }
+  #hud.cctv ~ #stamp, #hud.cctv ~ #rec { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="lights" style="display:flex;flex-direction:column;gap:2px"></div>
+  <hr>
+  <div id="fx">
+    <button data-t="rain">雨</button><button data-t="fog">霧</button>
+    <button data-t="orb">光球</button><button data-t="mode">監視器</button>
+  </div>
+</div>
+<div id="stamp"></div>
+<div id="rec">● REC</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
