@@ -20,6 +20,7 @@ ap.add_argument('--fov35', type=float, default=35.0); ap.add_argument('--sigma',
 ap.add_argument('--tol', type=float, default=0.05, help='離地面平面多近算路面')
 ap.add_argument('--gate', type=int, default=0, help='1=只留偏燈色的部分')
 ap.add_argument('--thr', type=float, default=0.06)
+ap.add_argument('--out', default=None, help='預設 layers/<name>_R.png')
 a = ap.parse_args()
 
 P8 = cv2.imread('gen/P.jpg'); H, W = P8.shape[:2]
@@ -103,7 +104,7 @@ soft = np.clip(1.6 - dist, 0, 1)                    # 邊緣羽化
 A *= soft[..., None]
 A = cv2.GaussianBlur(A, (0, 0), 1.5)
 
-out = f'layers/{a.name}_R.png'
+out = a.out or f'layers/{a.name}_R.png'
 cv2.imwrite(out, np.round(np.clip(A[..., ::-1], 0, 1) * 65535).astype(np.uint16))
 json.dump(dict(mx=float(mx), my=float(my), lx=lx, ly=ly, dirx=float(dirx), start=float(start)), open(f"logs/refl/{a.name}_geom.json", "w"))
 cv2.imwrite(f'logs/refl/{a.name}_band.jpg', np.where(band[..., None], P8 // 2 + np.array([0, 0, 120], np.uint8), np.where(flank[..., None], P8 // 2 + np.array([120, 0, 0], np.uint8), P8)))

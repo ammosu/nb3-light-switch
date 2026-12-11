@@ -37,13 +37,13 @@ prompt 都在 [`prompts/`](prompts/)。AI Studio 設定：Images only、16:9、2
 1. **跟對照圖比，不跟 P 比**：關燈圖和「什麼都不改」的對照圖都經過 NB3 編輯，雜訊特性一樣，相比之後只剩燈光差。
 2. **只取低頻衰減比**：`r = blur(關燈圖) / blur(對照圖)`（σ=3 px），光層 `L = P·(1−r)`。細節全部沿用 P，不會帶進重畫的紋理。
 3. **去雜點**：衰減量低於 6% 視為雜訊，連通區塊能量低於總量 0.2% 的丟掉；中段紅燈和茶室吊燈另外限定範圍（`scripts/lights.json` 的 `roi`）。
-4. **補算地面倒影**（`scripts/reflection.py`）：NB3 關燈時常常不關地上的倒影。用深度＋法線還原 3D、RANSAC 擬合路面平面，把燈對路面鏡射後投影回畫面，倒影就在燈→鏡射點那條線上，寬度約等於燈籠在畫面上的寬度（虛像）。強度看不出來，改從圖本身估：每一列用光帶兩側的路面內插出「沒倒影的樣子」，`R = 1 − B/P`。倒影層跟原光層聯集：`A' = 1 − (1−A)(1−R)`。目前補了黃燈籠和中段紅燈。
+4. **補算地面倒影**（`scripts/reflection.py`）：NB3 關燈時常常不關地上的倒影。用深度＋法線還原 3D、RANSAC 擬合路面平面，把燈對路面鏡射後投影回畫面，倒影就在燈→鏡射點那條線上，寬度約等於燈籠在畫面上的寬度（虛像）。強度看不出來，改從圖本身估：每一列用光帶兩側的路面內插出「沒倒影的樣子」，`R = 1 − B/P`。倒影層跟原光層聯集：`A' = 1 − (1−A)(1−R)`。目前補了黃燈籠、紅燈籠和中段紅燈。
 
 調光在線性空間做：`D = P − Σ (1−kᵢ)·Lᵢ`。紙燈籠、燈泡調暗時一起往紅色偏，加亮時直接加上 `(k−1)·L`。公式上全部 k=1 時就是 P。6 層光層有 0.01% 的像素總和超過 1，`prepare_assets.py` 會把這些地方等比例縮回 1，全關時才不會被扣成死黑。
 
 - 6 張關燈圖跟 P 的位移都是 0 px（`skimage` phase correlation，精度 1/50 px）。
 - 這次量到 NB3 編輯後整張會變暗、變糊（一組樣本；P 用 Thinking High，其餘用 Medium）：「什麼都不改」的對照圖比 P 暗 4–8%（各色通道的中位數，綠色最多），細節（高頻能量）少了約 27%。原文提到每次會暗 3–5%，方向一致。關燈圖跟對照圖之間的全圖曝光差就小於 0.1%，所以拿對照圖來比，這個漂移會自己抵銷。
-- **NB3 給的影響範圍偏保守**：紅燈籠關掉後，柱子、屋簷、窗格的光都會消失，但前景台階上的暖光只少一點。黃燈籠、中段紅燈的地上倒影也沒有跟著消失，這部分用第 4 步補算：光帶裡的紅藍比從 3–5 降到 1.6–2.7（旁邊路面約 0.85），最上段還留一點暖色。
+- **NB3 給的影響範圍偏保守**：紅燈籠關掉後，柱子、屋簷、窗格的光都會消失，但前景台階上的暖光只少一點。紅燈籠、黃燈籠、中段紅燈的地上倒影也沒有跟著消失（紅燈籠的倒影原本只扣了約 17%），這部分用第 4 步補算。以黃燈籠為例，光帶裡的紅藍比從 3–5 降到 1.6–2.7（旁邊路面約 0.85），最上段還留一點暖色。
 - 叫 NB3 關茶室吊燈時，最左側的窗燈會一起被關掉，所以吊燈要限定範圍，免得兩層重疊。
 
 ## 即時合成（`web/src/scene.frag.glsl`）
@@ -60,6 +60,7 @@ prompt 都在 [`prompts/`](prompts/)。AI Studio 設定：Images only、16:9、2
 uv venv .venv && uv pip install --python .venv opencv-python-headless numpy scikit-image scipy
 .venv/bin/python scripts/diff_light.py gen/off_red.jpg --name red        # 其餘燈同理，roi 見 scripts/lights.json
 .venv/bin/python scripts/reflection.py yellow --w 1.8                    # 補算地面倒影 → layers/yellow_R.png
+.venv/bin/python scripts/reflection.py red --w 1.8 --start 0.55
 .venv/bin/python scripts/reflection.py midred --lamp_px 30 --w 2.2 --gate 1
 .venv/bin/python scripts/prepare_assets.py
 
