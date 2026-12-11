@@ -13,7 +13,7 @@ mode, out = sys.argv[1], Path(sys.argv[2])
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(DIST)))
 srv.RequestHandlerClass.log_message = lambda *a: None
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-URL = f'http://127.0.0.1:{srv.server_address[1]}/index.html?rec'
+URL = f'http://127.0.0.1:{srv.server_address[1]}/index.html?rec' + ('&promo' if __import__('os').environ.get('PROMO') else '')
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=False,
