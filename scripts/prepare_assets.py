@@ -36,6 +36,13 @@ Pl = s2l(P8.astype(float))
 meta = dict(width=W, height=H, depth_log_range=[float(lo), float(hi)], lights=[])
 # 光層重疊處總和超過 1 時等比例縮回，全關才不會被扣成死黑
 As = {n: cv2.imread(f'layers/{n}_A.png', -1).astype(float) / 65535 for n in cfg['order']}
+As0 = dict(As)  # 燈色只從原光層取，不讓倒影拉淡
+# NB3 沒關掉的地面倒影：scripts/reflection.py 用深度＋法線補算的倒影層，跟原光層聯集
+import os
+for n in cfg['order']:
+    if os.path.exists(f'layers/{n}_R.png'):
+        R = cv2.imread(f'layers/{n}_R.png', -1).astype(float) / 65535
+        As[n] = 1 - (1 - As[n]) * (1 - R); print('併入倒影層', n)
 S = sum(As.values()); norm = np.maximum(S, 1.0)
 print('sumA max before', S.max().round(3), 'px>1', float((S > 1).any(2).mean()))
 for n in cfg['order']:
@@ -45,7 +52,8 @@ for n in cfg['order']:
     Lb = cv2.GaussianBlur(L, (0, 0), 8)
     y, x = np.unravel_index(np.argmax(Lb), Lb.shape)
     m = L > np.percentile(L[L > 0], 98) if (L > 0).any() else L > 0
-    col = (Pl * A)[m].mean(0)[::-1]; col = col / col.max()
+    L0 = (Pl * As0[n] / norm).mean(2); m = L0 > np.percentile(L0[L0 > 0], 98)
+    col = (Pl * As0[n] / norm)[m].mean(0)[::-1]; col = col / col.max()
     uv = cfg.get('uv_override', {}).get(n, [x / W, 1 - y / H])
     y, x = int((1 - uv[1]) * H), int(uv[0] * W)
     meta['lights'].append(dict(name=n, label=cfg['label'][n], kind=cfg['kind'][n], uv=[float(uv[0]), float(uv[1])], color=col.round(3).tolist(),
